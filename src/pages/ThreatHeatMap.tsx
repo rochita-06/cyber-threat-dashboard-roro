@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { MapPin, AlertTriangle, Shield, TrendingUp, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { API_BASE } from '@/api/client';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -187,6 +188,22 @@ export default function ThreatHeatMap() {
     if (isInitial) setLoading(true);
     setError(null);
     try {
+      // Backend-first: states derived from geolocating real threat source IPs.
+      try {
+        const res = await fetch(`${API_BASE}/heatmap`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.states?.length) {
+            setStates(data.states);
+            setHeatmap(processLogsToHeatmap(LOGS));
+            setLastUpdate(new Date());
+            if (isInitial) setLoading(false);
+            return;
+          }
+        }
+      } catch {
+        /* backend offline — fall back to local sample processing */
+      }
       setStates(processLogsToStates(LOGS));
       setHeatmap(processLogsToHeatmap(LOGS));
       setLastUpdate(new Date());
@@ -310,7 +327,7 @@ export default function ThreatHeatMap() {
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 bg-slate-50 min-h-screen">
+    <div className="min-h-screen space-y-6 p-4 md:p-6">
 
       <style>{`
         .threat-tip {
@@ -327,10 +344,10 @@ export default function ThreatHeatMap() {
       `}</style>
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">India Threat Map</h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">India Threat Map</h1>
+          <p className="text-sm text-muted-foreground">
             State-level login attack origins
             {lastUpdate && ` · updated ${lastUpdate.toLocaleTimeString()}`}
           </p>
@@ -361,14 +378,14 @@ export default function ThreatHeatMap() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total Attacks',   value: totalAttacks,  icon: <Shield className="h-5 w-5 text-blue-400" />,       color: 'text-gray-900' },
+          { label: 'Total Attacks',   value: totalAttacks,  icon: <Shield className="h-5 w-5 text-blue-400" />,       color: 'text-foreground' },
           { label: 'Failed Logins',   value: totalFailed,   icon: <AlertTriangle className="h-5 w-5 text-red-400" />, color: 'text-red-500'  },
-          { label: 'States Affected', value: states.length, icon: <MapPin className="h-5 w-5 text-orange-400" />,     color: 'text-gray-900' },
+          { label: 'States Affected', value: states.length, icon: <MapPin className="h-5 w-5 text-orange-400" />,     color: 'text-foreground' },
           { label: 'Critical Zones',  value: criticalCount, icon: <TrendingUp className="h-5 w-5 text-red-400" />,    color: 'text-red-500'  },
         ].map(s => (
-          <div key={s.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center justify-between">
+          <div key={s.label} className="surface-card flex items-center justify-between p-4">
             <div>
-              <p className="text-xs text-gray-400 mb-1">{s.label}</p>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{s.label}</p>
               <p className={`text-2xl font-bold ${s.color}`}>{loading ? '—' : s.value}</p>
             </div>
             {s.icon}

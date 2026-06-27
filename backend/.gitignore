@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+cti.db
+cti.db-wal
+cti.db-shm
+.venv/
+venv/

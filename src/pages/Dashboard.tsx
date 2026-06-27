@@ -3,6 +3,8 @@ import { LogUploader } from '@/components/LogUploader';
 import { ThreatStats } from '@/components/ThreatStats';
 import { ThreatTable } from '@/components/ThreatTable';
 import { AlertPanel } from '@/components/AlertPanel';
+import { PostureHero } from '@/components/PostureHero';
+import { SeverityKpis } from '@/components/SeverityKpis';
 import {
   fetchAlertsAsThreats,
   fetchMetrics,
@@ -108,55 +110,52 @@ export default function Dashboard() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-4 md:p-6">
 
       {/* Page header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Real-time threat detection and analysis
-        </p>
-
-        {loadError && (
-          <p className="text-sm text-destructive mt-2" role="alert">
-            {loadError}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Threat Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            Real-time threat detection, correlation &amp; analysis
           </p>
-        )}
-
+        </div>
         {metrics && (
-          <p className="text-xs text-muted-foreground mt-1">
-            Logs processed: {metrics.performance.logs_processed} · Avg ingest:{' '}
-            {metrics.performance.avg_response_time_ms.toFixed(1)} ms · Detection
-            rate: {(metrics.performance.detection_rate * 100).toFixed(2)}%
+          <p className="text-xs text-muted-foreground">
+            Detection rate:{' '}
+            <span className="font-semibold text-foreground">
+              {(metrics.performance.detection_rate * 100).toFixed(1)}%
+            </span>
           </p>
         )}
       </div>
 
-      {/*
-        AlertPanel: shows toast-style banners for CRITICAL / HIGH alerts
-        from the most recent upload only (clears after 8 s).
-      */}
+      {loadError && (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive" role="alert">
+          {loadError}
+        </p>
+      )}
+
+      {/* Posture hero — "are we under attack right now" */}
+      <PostureHero
+        threats={threats}
+        logsProcessed={metrics?.performance.logs_processed ?? 0}
+        avgResponseMs={metrics ? Math.round(metrics.performance.avg_response_time_ms) : undefined}
+      />
+
+      {/* Fresh-upload alert banners (CRITICAL / HIGH), auto-clear after 8 s */}
       <AlertPanel threats={uploadedAlerts} />
 
-      {/*
-        Top row: log uploader (left) + stat boxes and bar chart (right).
-        ThreatStats receives the full merged+sorted threats list so every
-        severity bucket and the timeline reflect all known threats, not just
-        the last upload.  metricsTrend is passed as an override when the
-        backend supplies pre-aggregated trend data.
-      */}
-      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">
+      {/* Severity KPI row */}
+      <SeverityKpis threats={threats} />
+
+      {/* Log uploader (left) + charts (right) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
         <LogUploader onAnalyze={handleAnalyze} isAnalyzing={isAnalyzing} />
-        <ThreatStats
-          threats={threats}
-          metricsTrend={metricsTrend}
-        />
+        <ThreatStats threats={threats} metricsTrend={metricsTrend} showStatBoxes={false} />
       </div>
 
-      {/*
-        ThreatTable: full threat list, severity-sorted (CRITICAL first).
-        Receives the same merged threats state — no separate fetch needed.
-      */}
+      {/* Full threat intelligence table, severity-sorted */}
       <ThreatTable threats={threats} />
     </div>
   );

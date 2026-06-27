@@ -3,7 +3,7 @@ import { Activity, CheckCircle, AlertTriangle, RefreshCw, Globe, Eye } from 'luc
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { fetchThreatsList } from '@/api/client';
+import { fetchThreatsList, API_BASE } from '@/api/client';
 
 interface FeedSource {
   id: string;
@@ -67,6 +67,29 @@ export default function ThreatFeeds() {
   const fetchAll = async () => {
     setLoading(true);
     setError(null);
+
+    // Backend-first: real feed sources + live ingested IOCs from abuse.ch.
+    try {
+      const res = await fetch(`${API_BASE}/feeds`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.feeds?.length) {
+          setFeeds(data.feeds);
+          setIocs(
+            (data.iocs || []).map((i: IOCItem) => ({
+              ...i,
+              time: i.time && /^\d{4}-/.test(i.time) ? timeAgo(i.time) : i.time || 'recent',
+            }))
+          );
+          setAlertsToday(data.alerts_today ?? 0);
+          setLoading(false);
+          return;
+        }
+      }
+    } catch {
+      /* backend offline — fall back to local threat-derived feed view */
+    }
+
     try {
       const threats = await fetchThreatsList();
 
@@ -138,10 +161,19 @@ export default function ThreatFeeds() {
   const activeCount = feeds.filter(f => f.status === 'active').length;
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Threat Feeds</h1>
-        <p className="text-sm text-muted-foreground">Monitor and manage threat intelligence feed sources</p>
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Threat Feeds</h1>
+          <p className="text-sm text-muted-foreground">Monitor and manage threat intelligence feed sources</p>
+        </div>
+        <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <span className="font-medium text-foreground">{activeCount}/{feeds.length} feeds online</span>
+        </span>
       </div>
 
       {error && (
@@ -151,71 +183,81 @@ export default function ThreatFeeds() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Active Feeds</p>
-              <p className="text-2xl font-bold text-primary">{activeCount}/{feeds.length}</p>
-            </div>
-            <CheckCircle className="h-6 w-6 text-primary" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Total IOCs Indexed</p>
-              <p className="text-2xl font-bold text-foreground">
-                {loading ? '—' : iocs.length.toLocaleString()}
-              </p>
-            </div>
-            <Globe className="h-6 w-6 text-muted-foreground" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Alerts Today</p>
-              <p className="text-2xl font-bold text-red-500">
-                {loading ? '—' : alertsToday}
-              </p>
-            </div>
-            <AlertTriangle className="h-6 w-6 text-red-500" />
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Active Feeds</p>
+            <p className="mt-1 text-3xl font-bold text-primary">{activeCount}<span className="text-lg text-muted-foreground">/{feeds.length}</span></p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-primary/10"><CheckCircle className="h-6 w-6 text-primary" /></div>
+        </div>
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">IOCs Indexed</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{loading ? '—' : iocs.length.toLocaleString()}</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-blue-500/10"><Globe className="h-6 w-6 text-blue-500" /></div>
+        </div>
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Alerts Today</p>
+            <p className="mt-1 text-3xl font-bold text-rose-500">{loading ? '—' : alertsToday}</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-rose-500/10"><AlertTriangle className="h-6 w-6 text-rose-500" /></div>
+        </div>
       </div>
 
-      {/* Feed Sources */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Activity className="h-5 w-5 text-primary" /> Feed Sources
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      {/* Feed Sources — card grid */}
+      <div>
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Activity className="h-4 w-4 text-primary" /> Feed Sources
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {feeds.map(feed => (
-            <div key={feed.id} className="flex items-center justify-between rounded-lg border border-border p-4">
-              <div className="flex items-center gap-3">
-                <StatusDot status={feed.status} />
-                <div>
-                  <p className="font-medium text-sm">{feed.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {feed.iocCount > 0 ? `${feed.iocCount.toLocaleString()} IOCs · ` : ''}Synced {feed.lastSync}
-                  </p>
+            <div key={feed.id} className="surface-card flex flex-col p-5">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2.5">
+                  <StatusDot status={feed.status} />
+                  <p className="font-semibold text-foreground">{feed.name}</p>
                 </div>
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] uppercase ${
+                    feed.status === 'active' ? 'border-emerald-300 bg-emerald-50 text-emerald-600'
+                    : feed.status === 'degraded' ? 'border-amber-300 bg-amber-50 text-amber-600'
+                    : 'border-rose-300 bg-rose-50 text-rose-600'
+                  }`}
+                >
+                  {feed.status}
+                </Badge>
               </div>
-              <div className="flex items-center gap-2">
+
+              <p className="mt-2 text-xs text-muted-foreground">
+                {feed.iocCount > 0 ? `${feed.iocCount.toLocaleString()} IOCs · ` : ''}Synced {feed.lastSync}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {feed.categories.map(c => (
                   <Badge key={c} variant="secondary" className="text-xs">{c}</Badge>
                 ))}
-                <Button size="sm" variant="outline" disabled={syncing === feed.id} onClick={() => syncFeed(feed.id)}>
+              </div>
+
+              <div className="mt-4 flex border-t border-dashed border-border pt-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="ml-auto gap-1.5"
+                  disabled={syncing === feed.id}
+                  onClick={() => syncFeed(feed.id)}
+                >
                   <RefreshCw className={`h-3.5 w-3.5 ${syncing === feed.id ? 'animate-spin' : ''}`} />
+                  {syncing === feed.id ? 'Syncing…' : 'Sync'}
                 </Button>
               </div>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Recent IOC Ingestion */}
       <Card>
@@ -232,10 +274,10 @@ export default function ThreatFeeds() {
           ) : (
             <div className="space-y-2">
               {iocs.map((ioc, i) => (
-                <div key={i} className="flex items-center justify-between rounded border border-border px-4 py-2.5">
+                <div key={i} className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5 transition-colors hover:bg-muted/30">
                   <div className="flex items-center gap-3">
                     <Badge variant="outline" className="text-xs">{ioc.type}</Badge>
-                    <span className="font-mono text-sm">{ioc.value}</span>
+                    <span className="font-mono text-sm font-medium">{ioc.value}</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-xs text-muted-foreground">{ioc.source}</span>

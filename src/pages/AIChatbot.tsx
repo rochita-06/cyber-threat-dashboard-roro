@@ -1,9 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bot, Send, User, Shield, Sparkles } from 'lucide-react';
+import { Bot, Send, User, Sparkles, Settings, Check } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { API_BASE } from '@/api/client';
+
+type Provider = 'groq' | 'openai' | 'gemini';
+
+const PROVIDERS: { id: Provider; label: string; hint: string }[] = [
+  { id: 'groq', label: 'Groq', hint: 'console.groq.com/keys · free & fast' },
+  { id: 'openai', label: 'OpenAI', hint: 'platform.openai.com/api-keys' },
+  { id: 'gemini', label: 'Google Gemini', hint: 'aistudio.google.com/app/apikey' },
+];
 
 interface Message {
   id: string;
@@ -59,23 +68,80 @@ export default function AIChatbot() {
   const [typing, setTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // ── LLM settings (persisted in localStorage; empty => scripted mock) ──────────
+  const [showSettings, setShowSettings] = useState(false);
+  const [provider, setProvider] = useState<Provider>(
+    () => (localStorage.getItem('cti_llm_provider') as Provider) || 'groq'
+  );
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('cti_llm_key') || '');
+  const [keyDraft, setKeyDraft] = useState('');
+  const hasKey = apiKey.trim().length > 0;
+
+  const saveSettings = () => {
+    const k = keyDraft.trim();
+    setApiKey(k);
+    localStorage.setItem('cti_llm_key', k);
+    localStorage.setItem('cti_llm_provider', provider);
+    setShowSettings(false);
+  };
+
+  const clearKey = () => {
+    setApiKey('');
+    setKeyDraft('');
+    localStorage.removeItem('cti_llm_key');
+  };
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
-  const sendMessage = (text: string) => {
-    if (!text.trim()) return;
+  const pushBot = (content: string) =>
+    setMessages(prev => [...prev, {
+      id: (Date.now() + 1).toString(), role: 'assistant', content, timestamp: new Date(),
+    }]);
+
+  const sendMessage = async (text: string) => {
+    if (!text.trim() || typing) return;
     const userMsg: Message = { id: Date.now().toString(), role: 'user', content: text, timestamp: new Date() };
-    setMessages(prev => [...prev, userMsg]);
+    const history = [...messages, userMsg];
+    setMessages(history);
     setInput('');
     setTyping(true);
 
+    // Real LLM path — only when a key is configured.
+    if (hasKey) {
+      try {
+        const res = await fetch(`${API_BASE}/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-LLM-Provider': provider,
+            'X-LLM-Key': apiKey,
+          },
+          body: JSON.stringify({
+            messages: history
+              .filter(m => m.id !== '0')
+              .map(m => ({ role: m.role, content: m.content })),
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.llm && data.reply) {
+            pushBot(data.reply);
+            setTyping(false);
+            return;
+          }
+        }
+      } catch {
+        /* fall through to scripted assistant */
+      }
+    }
+
+    // Scripted fallback (works with no key, exactly as before).
     setTimeout(() => {
-      const response = generateResponse(text);
-      const botMsg: Message = { id: (Date.now() + 1).toString(), role: 'assistant', content: response, timestamp: new Date() };
-      setMessages(prev => [...prev, botMsg]);
+      pushBot(generateResponse(text));
       setTyping(false);
-    }, 800 + Math.random() * 1200);
+    }, 600 + Math.random() * 900);
   };
 
   // Simple markdown renderer
@@ -113,24 +179,79 @@ export default function AIChatbot() {
   };
 
   return (
-    <div className="p-6 h-[calc(100vh-0px)] flex flex-col">
+    <div className="flex h-[calc(100vh-4rem)] flex-col p-4 md:p-6">
       <div className="mb-4">
-        <h1 className="text-2xl font-bold text-foreground">AI Chatbot Assistant</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">AI Assistant</h1>
         <p className="text-sm text-muted-foreground">Intelligent assistant for querying threat intelligence and recommendations</p>
       </div>
 
-      <Card className="flex-1 flex flex-col overflow-hidden">
+      <Card className="flex flex-1 flex-col overflow-hidden">
         <CardHeader className="border-b border-border py-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-intelligence/20">
               <Bot className="h-4 w-4 text-intelligence" />
             </div>
             CTI Assistant
-            <Badge variant="secondary" className="text-[10px]">
-              <Sparkles className="h-3 w-3 mr-1" /> AI Powered
-            </Badge>
+            {hasKey ? (
+              <Badge className="border-emerald-300 bg-emerald-50 text-[10px] text-emerald-600">
+                <Sparkles className="mr-1 h-3 w-3" /> Live · {PROVIDERS.find(p => p.id === provider)?.label}
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="text-[10px]">
+                Demo mode
+              </Badge>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto h-8 w-8"
+              onClick={() => { setKeyDraft(apiKey); setShowSettings(s => !s); }}
+              aria-label="AI settings"
+            >
+              <Settings className="h-4 w-4" />
+            </Button>
           </CardTitle>
         </CardHeader>
+
+        {/* Settings panel */}
+        {showSettings && (
+          <div className="border-b border-border bg-muted/30 p-4">
+            <p className="mb-2 text-sm font-semibold text-foreground">Connect an AI model</p>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Paste an API key to power the assistant with a real LLM. Without a key it runs in
+              scripted demo mode. The key is stored only in this browser.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={provider}
+                onChange={e => setProvider(e.target.value as Provider)}
+                className="h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+              >
+                {PROVIDERS.map(p => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+              <Input
+                type="password"
+                value={keyDraft}
+                onChange={e => setKeyDraft(e.target.value)}
+                placeholder="Paste API key…"
+                className="h-9 flex-1 min-w-[200px] font-mono text-xs"
+              />
+              <Button size="sm" className="h-9 gap-1.5" onClick={saveSettings}>
+                <Check className="h-3.5 w-3.5" /> Save
+              </Button>
+              {hasKey && (
+                <Button size="sm" variant="outline" className="h-9" onClick={clearKey}>
+                  Remove key
+                </Button>
+              )}
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Get a free key: {PROVIDERS.find(p => p.id === provider)?.hint}
+            </p>
+          </div>
+        )}
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
           {messages.map(msg => (

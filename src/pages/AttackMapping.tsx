@@ -198,7 +198,7 @@ export default function AttackMapping() {
   const totalMitre        = new Set(chains.flatMap(c => c.mitreTechniques ?? [])).size;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-4 md:p-6">
       {showConfig && (
         <ApiConfigModal
           onClose={() => setShowConfig(false)}
@@ -208,9 +208,9 @@ export default function AttackMapping() {
       )}
 
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Attack Relationship Mapping</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Attack Relationship Mapping</h1>
           <p className="text-sm text-muted-foreground">Visualize correlations and attack chains across detected threats</p>
           {usingMock && <p className="text-xs text-yellow-400 mt-1">⚠ Using mock data — configure API endpoint for live data</p>}
           {error     && <p className="text-xs text-red-400 mt-1">⚠ {error}</p>}
@@ -233,34 +233,28 @@ export default function AttackMapping() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Active Chains</p>
-              <p className="text-2xl font-bold">{loading ? '…' : chains.length}</p>
-            </div>
-            <GitBranch className="h-6 w-6 text-primary" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Total Correlations</p>
-              <p className="text-2xl font-bold">{loading ? '…' : totalCorrelations}</p>
-            </div>
-            <Link2 className="h-6 w-6 text-violet-400" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">MITRE Techniques</p>
-              <p className="text-2xl font-bold">{loading ? '…' : totalMitre}</p>
-            </div>
-            <Shield className="h-6 w-6 text-orange-400" />
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Active Chains</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{loading ? '…' : chains.length}</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-primary/10"><GitBranch className="h-6 w-6 text-primary" /></div>
+        </div>
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Total Correlations</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{loading ? '…' : totalCorrelations}</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-violet-500/10"><Link2 className="h-6 w-6 text-violet-500" /></div>
+        </div>
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">MITRE Techniques</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{loading ? '…' : totalMitre}</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-orange-500/10"><Shield className="h-6 w-6 text-orange-500" /></div>
+        </div>
       </div>
 
       {/* Loading / Error state */}

@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
-import { fetchThreatsList } from '@/api/client';
+import { fetchThreatsList, API_BASE } from '@/api/client';
 
 // ─── Style helpers ────────────────────────────────────────────────────────────
 const SEV_CLASS: Record<string, string> = {
@@ -47,16 +47,16 @@ function StatCard({
   iconClass?: string; sub?: string;
 }) {
   return (
-    <Card>
-      <CardContent className="p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={`text-2xl font-bold ${sub ? 'text-red-400' : ''}`}>{value}</p>
-          {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-        </div>
-        <Icon className={`h-6 w-6 ${iconClass}`} />
-      </CardContent>
-    </Card>
+    <div className="surface-card flex items-center justify-between p-5">
+      <div>
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="mt-1 text-3xl font-bold text-foreground">{value}</p>
+        {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
+      </div>
+      <div className={`grid h-12 w-12 place-content-center rounded-xl bg-muted ${iconClass}`}>
+        <Icon className="h-6 w-6" />
+      </div>
+    </div>
   );
 }
 
@@ -164,10 +164,25 @@ export default function MLPredictions() {
   const [training, setTraining] = useState(false);
   const [error,    setError]    = useState('');
 
-  // ── Fetch predictions from local mocked data ──────────────────────────────
+  // ── Fetch predictions: backend-first, local heuristic fallback ────────────
   const fetchPredictions = useCallback(async () => {
     setLoading(true);
     setError('');
+
+    try {
+      const res = await fetch(`${API_BASE}/predictions`);
+      if (res.ok) {
+        const real = await res.json();
+        if (real?.predictions) {
+          setData(real);
+          setLoading(false);
+          return;
+        }
+      }
+    } catch {
+      /* backend offline — fall back to local heuristic below */
+    }
+
     try {
       const threats = await fetchThreatsList();
       const activeCount = threats.length;
@@ -294,12 +309,12 @@ export default function MLPredictions() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-4 md:p-6">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">ML-Based Threat Prediction</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">ML-Based Threat Prediction</h1>
           <p className="text-sm text-muted-foreground">
             AI-powered prediction of emerging threats and sector vulnerabilities
           </p>
@@ -441,8 +456,8 @@ export default function MLPredictions() {
                   </p>
                 </div>
               ) : (
-                predictions.map((pred: any) => (
-                  <PredictionCard key={pred.id} pred={pred} />
+                predictions.map((pred: any, i: number) => (
+                  <PredictionCard key={pred.id ?? `${pred.name}-${i}`} pred={pred} />
                 ))
               )}
             </div>

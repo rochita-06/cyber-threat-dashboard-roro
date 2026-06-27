@@ -11,6 +11,8 @@ import type { ThreatEvent } from '@/utils/threatAnalyzer';
 interface ThreatStatsProps {
   threats: ThreatEvent[];
   metricsTrend?: { day: string; critical: number; high: number; medium: number; low: number }[];
+  /** When false, the 5 severity stat boxes are not rendered (handled elsewhere). */
+  showStatBoxes?: boolean;
 }
 
 // Normalize severity to uppercase so "high", "HIGH", "High" all match
@@ -23,7 +25,7 @@ function score(t: ThreatEvent): number {
   return (t as any).threatScore ?? (t as any).risk_score ?? 0;
 }
 
-export function ThreatStats({ threats, metricsTrend }: ThreatStatsProps) {
+export function ThreatStats({ threats, metricsTrend, showStatBoxes = true }: ThreatStatsProps) {
   const critical = threats.filter(t => sev(t) === 'CRITICAL').length;
   const high     = threats.filter(t => sev(t) === 'HIGH').length;
   const medium   = threats.filter(t => sev(t) === 'MEDIUM').length;
@@ -137,25 +139,27 @@ export function ThreatStats({ threats, metricsTrend }: ThreatStatsProps) {
   return (
     <div className="space-y-4">
 
-      {/* ── Stat boxes ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        {stats.map(s => (
-          <Card key={s.label}>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground">{s.label}</p>
-                  <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
-                  {threats.length === 0 && (
-                    <p className="text-xs text-muted-foreground mt-1">Upload logs</p>
-                  )}
+      {/* ── Stat boxes (optional — dashboard renders its own KPI row) ── */}
+      {showStatBoxes && (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          {stats.map(s => (
+            <Card key={s.label}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground">{s.label}</p>
+                    <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
+                    {threats.length === 0 && (
+                      <p className="text-xs text-muted-foreground mt-1">Upload logs</p>
+                    )}
+                  </div>
+                  <s.icon className={`h-6 w-6 ${s.color}`} />
                 </div>
-                <s.icon className={`h-6 w-6 ${s.color}`} />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* ── Today's threat timeline bar chart ── */}
       <Card>

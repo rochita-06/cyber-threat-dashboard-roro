@@ -37,46 +37,46 @@ export default function Reports() {
     incident: 'bg-critical/10 text-critical border-critical/30',
   };
 
+  const typeIconBg: Record<string, string> = {
+    daily: 'bg-blue-500/10 text-blue-600',
+    weekly: 'bg-violet-500/10 text-violet-600',
+    incident: 'bg-rose-500/10 text-rose-600',
+  };
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Reports</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Reports</h1>
           <p className="text-sm text-muted-foreground">Generate and view threat intelligence reports</p>
         </div>
-        <Button onClick={generateReport} disabled={generating}>
-          {generating ? 'Generating...' : 'Generate Report'}
+        <Button onClick={generateReport} disabled={generating} className="gap-1.5">
+          {generating ? 'Generating…' : (<><FileText className="h-4 w-4" /> Generate Report</>)}
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Total Reports</p>
-              <p className="text-2xl font-bold text-foreground">{reports.length}</p>
-            </div>
-            <FileText className="h-6 w-6 text-primary" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Threats This Week</p>
-              <p className="text-2xl font-bold text-high">47</p>
-            </div>
-            <TrendingUp className="h-6 w-6 text-high" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Last Generated</p>
-              <p className="text-2xl font-bold text-foreground">2h ago</p>
-            </div>
-            <Clock className="h-6 w-6 text-muted-foreground" />
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Total Reports</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{reports.length}</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-primary/10"><FileText className="h-6 w-6 text-primary" /></div>
+        </div>
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Threats This Week</p>
+            <p className="mt-1 text-3xl font-bold text-amber-500">47</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-amber-500/10"><TrendingUp className="h-6 w-6 text-amber-500" /></div>
+        </div>
+        <div className="surface-card flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Last Generated</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">2h ago</p>
+          </div>
+          <div className="grid h-12 w-12 place-content-center rounded-xl bg-muted"><Clock className="h-6 w-6 text-muted-foreground" /></div>
+        </div>
       </div>
 
       <Card>
@@ -87,25 +87,29 @@ export default function Reports() {
         </CardHeader>
         <CardContent className="space-y-3">
           {reports.map(report => (
-            <div key={report.id} className="flex items-center justify-between rounded-lg border border-border p-4 hover:bg-muted/30 transition-colors">
+            <div key={report.id} className="flex items-center justify-between rounded-lg border border-border p-4 transition-colors hover:bg-muted/30">
               <div className="flex items-center gap-4">
-                <FileText className="h-5 w-5 text-muted-foreground" />
+                <div className={`grid h-10 w-10 shrink-0 place-content-center rounded-lg ${typeIconBg[report.type]}`}>
+                  <FileText className="h-5 w-5" />
+                </div>
                 <div>
-                  <p className="font-medium text-sm">{report.title}</p>
-                  <div className="flex items-center gap-2 mt-1">
+                  <p className="text-sm font-semibold">{report.title}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className={`text-xs ${typeColor[report.type]}`}>{report.type}</Badge>
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Calendar className="h-3 w-3" /> {report.date}
                     </span>
                     <span className="text-xs text-muted-foreground">{report.threatCount} threats</span>
                     {report.criticalCount > 0 && (
-                      <span className="text-xs text-critical">{report.criticalCount} critical</span>
+                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-600">
+                        {report.criticalCount} critical
+                      </span>
                     )}
                   </div>
                 </div>
               </div>
-              <Button size="sm" variant="outline">
-                <Download className="h-3.5 w-3.5 mr-1" /> Export
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <Download className="h-3.5 w-3.5" /> Export
               </Button>
             </div>
           ))}

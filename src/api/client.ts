@@ -93,12 +93,30 @@ export function mapAlertRow(a: BackendAlert): ThreatEvent {
 }
  
 
+/** Fetch detected threats from the backend; fall back to local analysis when offline. */
 export async function fetchThreatsList(): Promise<ThreatEvent[]> {
-  const sampleLogs = getSampleLogs();
-  return analyzeLogs(sampleLogs);
+  try {
+    const res = await fetch(`${API_BASE}/threats`);
+    if (res.ok) {
+      const rows = (await res.json()) as ThreatEvent[];
+      if (Array.isArray(rows) && rows.length) return rows;
+    }
+  } catch {
+    /* backend offline — fall through to local analysis */
+  }
+  return analyzeLogs(getSampleLogs());
 }
 
 export async function fetchAlertsAsThreats(): Promise<ThreatEvent[]> {
+  try {
+    const res = await fetch(`${API_BASE}/alerts`);
+    if (res.ok) {
+      const data = await res.json();
+      return (data.alerts || []).map(mapAlertRow);
+    }
+  } catch {
+    /* offline */
+  }
   return [];
 }
 
@@ -121,6 +139,17 @@ export interface MetricsPayload {
 }
 
 export async function fetchMetrics(): Promise<MetricsPayload> {
+  // Backend-first: real metrics from persisted threats + ingested log count.
+  try {
+    const res = await fetch(`${API_BASE}/metrics`);
+    if (res.ok) {
+      const m = (await res.json()) as MetricsPayload;
+      if (m?.performance?.logs_processed) return m;
+    }
+  } catch {
+    /* offline — fall through to local computation */
+  }
+
   const sampleLogs = getSampleLogs();
   const threats = await analyzeLogs(sampleLogs);
 
@@ -143,9 +172,21 @@ export async function fetchMetrics(): Promise<MetricsPayload> {
 }
 
 export async function uploadLogs(logs: LogRecord[]) {
+  // Backend-first: real server-side ingestion + live intel correlation + persistence.
+  try {
+    const res = await fetch(`${API_BASE}/ingest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ logs }),
+    });
+    if (res.ok) return await res.json();
+  } catch {
+    /* backend offline — fall back to local in-browser analysis */
+  }
+
   const threats = await analyzeLogs(logs);
   return {
-    message: "Logs analyzed successfully",
+    message: "Logs analyzed locally (backend offline)",
     ingested: logs.length,
     alerts_created: threats.length,
     response_time_ms: 45,
